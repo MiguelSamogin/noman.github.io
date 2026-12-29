@@ -3,9 +3,9 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="description" content="NOMAN — estratégia, criatividade e comunicação para marcas que querem ser relevantes.">
-  <meta name="theme-color" content="#16241c">
+  <meta name="theme-color" content="#0b140f">
   <title>NOMAN — Comunicação e Marketing</title>
   <!-- Marca que o JavaScript está ativo: sem ele, a abertura nunca cobre o site. -->
   <script>
@@ -71,7 +71,6 @@
   <main>
     <!-- HERO: duas vozes em ondas de luz que se cruzam. -->
     <section class="hero" id="inicio" data-mundo="voz" data-tema="noite">
-      <div class="palco" aria-hidden="true"></div>
       <div class="hero-copy">
         <p class="eyebrow">Marketing + Comunicação + Estratégia</p>
         <h1>
@@ -80,6 +79,13 @@
           <span class="hero-title-line"><span>ideias em</span></span>
           <span class="hero-title-line"><em>marcas relevantes.</em></span>
         </h1>
+        <!-- Lugar da onda: no computador ela atravessa a tela; no celular fica entre o título e o texto. -->
+        <div class="palco" aria-hidden="true"></div>
+        <!-- Microfone: a onda reage à voz do visitante. O script só mostra o botão se o navegador permitir. -->
+        <button class="voice-button" id="voice-button" type="button" aria-pressed="false" hidden>
+          <span class="voice-bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span class="voice-text" role="status"><b>Fale com a onda</b><small>nada é gravado</small></span>
+        </button>
         <p class="lead">A NOMAN ajuda marcas a se posicionarem melhor, comunicarem seu valor e construírem uma presença digital com identidade.</p>
         <div class="actions"><a class="button" href="#contato">Quero falar sobre minha marca <span aria-hidden="true">→</span></a><a class="text-link" href="#servicos">Conheça nossos serviços</a></div>
       </div>
@@ -113,10 +119,16 @@
           <p class="reveal">Seja para construir uma marca, fortalecer sua presença digital ou melhorar a forma como sua empresa se comunica, criamos soluções pensadas para cada desafio.</p>
         </div>
       </div>
-      <div class="palco" aria-hidden="true"></div>
+      <div class="palco" aria-hidden="true">
+        <!-- Leitor biométrico: cantos da mira e o resultado da leitura -->
+        <div class="scanner">
+          <p><span id="scan-text">Lendo identidade</span><b id="scan-value">0%</b></p>
+        </div>
+      </div>
     </section>
 
     <!-- SERVIÇOS: as partículas esculpem o símbolo de cada serviço em 3D durante a rolagem.
+         No celular, cada serviço é um cartão com o próprio símbolo, e os cartões se empilham.
          O data-glyph de cada item escolhe o desenho (ver GLYPHS no script.js). -->
     <section class="services" id="servicos" data-mundo="servicos" data-tema="areia">
       <div class="section-heading">
@@ -133,26 +145,32 @@
         </div>
         <div class="service-list">
           <article class="service is-active" data-glyph="identidade">
+            <canvas class="glyph" data-glyph="identidade" data-grid="23" data-on="#efaebf" data-off="#3b5a48" aria-hidden="true"></canvas>
             <h3>Identidade Visual</h3>
             <p>Uma presença visual consistente, reconhecível e alinhada ao posicionamento da sua marca.</p>
           </article>
           <article class="service" data-glyph="social">
+            <canvas class="glyph" data-glyph="social" data-grid="23" data-on="#203328" data-off="#dc97ab" aria-hidden="true"></canvas>
             <h3>Social Media</h3>
             <p>Planejamento, criação e gestão de conteúdo para construir presença e relacionamento.</p>
           </article>
           <article class="service" data-glyph="campanhas">
+            <canvas class="glyph" data-glyph="campanhas" data-grid="23" data-on="#c4506d" data-off="#e4dccf" aria-hidden="true"></canvas>
             <h3>Campanhas de Comunicação</h3>
             <p>Conceitos criativos para divulgar produtos, serviços, marcas e ideias com impacto.</p>
           </article>
           <article class="service" data-glyph="design">
+            <canvas class="glyph" data-glyph="design" data-grid="23" data-on="#f8f5ee" data-off="#a35d76" aria-hidden="true"></canvas>
             <h3>Design Gráfico</h3>
             <p>Materiais digitais e impressos que traduzem a identidade e os objetivos da marca.</p>
           </article>
           <article class="service" data-glyph="estrategia">
+            <canvas class="glyph" data-glyph="estrategia" data-grid="23" data-on="#efaebf" data-off="#3b5a48" aria-hidden="true"></canvas>
             <h3>Estratégia de Marca</h3>
             <p>Posicionamento, mensagem e direção para uma comunicação clara e consistente.</p>
           </article>
           <article class="service" data-glyph="digital">
+            <canvas class="glyph" data-glyph="digital" data-grid="23" data-on="#203328" data-off="#dc97ab" aria-hidden="true"></canvas>
             <h3>Comunicação Digital</h3>
             <p>Landing pages, peças e experiências digitais para fortalecer sua presença online.</p>
           </article>

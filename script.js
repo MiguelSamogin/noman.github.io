@@ -5,7 +5,7 @@
    01. Preparação
    02. Símbolos (desenhos usados nos serviços e diferenciais)
    03. Mundo 3D (formas, cores e motor das partículas)
-   04. Abertura em 3D
+   04. Abertura em 3D e voz do visitante (microfone)
    05. Entrada do hero
    06. Navegação
    07. Cursor e botões
@@ -20,6 +20,8 @@ const $$ = (selector, scope = document) => Array.from(scope.querySelectorAll(sel
 const root = document.documentElement;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+const touchScreen = window.matchMedia("(pointer: coarse)").matches;
+const isNarrow = () => window.innerWidth <= 900; // o mesmo limite usado no style.css
 
 // Sem GSAP (CDN fora do ar) ou com movimento reduzido, o site aparece completo e estático.
 const canAnimate = Boolean(window.gsap && window.ScrollTrigger && window.SplitText) && !reducedMotion;
@@ -212,6 +214,7 @@ class DotGlyph {
 
   loop(now) {
     if (!this.visible) return;
+    if (this.covered) { requestAnimationFrame((t) => this.loop(t)); return; } // escondido atrás de outro cartão
     this.pointer.power += (this.pointer.target - this.pointer.power) * .12;
     this.draw(now);
     requestAnimationFrame((t) => this.loop(t));
@@ -270,25 +273,28 @@ const glyphs = new Map($$(".glyph").map((canvas) => [canvas, new DotGlyph(canvas
    viajar de uma forma para a outra.
    w define a cor: 0 principal · 0.5 texto · 1 destaque · -1 apagada. */
 
-// Cores das partículas em cada tema (o restante das cores está no style.css)
+// Cores das partículas em cada tema (o restante das cores está no style.css).
+// "fundo" pinta a barra do navegador no celular.
 const TEMAS = {
-  noite: { main: "#8eb898", hot: "#efaebf", text: "#f8f5ee", add: 1, glow: 1 },
-  verde: { main: "#8eb898", hot: "#efaebf", text: "#f8f5ee", add: 1, glow: .8 },
-  areia: { main: "#203328", hot: "#c4506d", text: "#203328", add: 0, glow: 0 },
-  rosa: { main: "#203328", hot: "#873f59", text: "#203328", add: 0, glow: 0 }
+  noite: { fundo: "#0b140f", main: "#8eb898", hot: "#efaebf", text: "#f8f5ee", add: 1, glow: 1 },
+  verde: { fundo: "#182a20", main: "#8eb898", hot: "#efaebf", text: "#f8f5ee", add: 1, glow: .8 },
+  areia: { fundo: "#f8f5ee", main: "#203328", hot: "#c4506d", text: "#203328", add: 0, glow: 0 },
+  rosa: { fundo: "#efaebf", main: "#203328", hot: "#873f59", text: "#203328", add: 0, glow: 0 }
 };
 
 /* Comportamento de cada forma.
    size: ponto em px · spin: giro contínuo · sway: balanço · tilt: inclinação · depth: escurece o fundo
-   fx: [ondulação esférica, ondas de terreno, eco que se propaga, onda de voz] · fit: como ocupar o .palco · small: opacidade no celular */
+   fx: [ondulação esférica, ondas de terreno, eco que se propaga, onda de voz] · fit: como ocupar o .palco · small: opacidade no celular
+   scan: linha de leitura que percorre a forma · cel: ajustes que valem só no celular */
 const MUNDO = {
-  voz: { size: 1.8, sway: .1, depth: .2, fx: [0, 0, 0, 1], fill: 1, fit: "stretch", small: 1 },
-  "digital-humana": { size: 2.7, sway: .5, depth: .3, alpha: .8, glow: .5, fx: [0, 0, 0, 0], fill: 1, small: 1 },
+  voz: { size: 1.8, sway: .1, depth: .2, fx: [0, 0, 0, 1], fill: 1, fit: "stretch", small: 1, cel: { fade: 0 } },
+  "digital-humana": { size: 2.4, sway: .42, depth: .35, alpha: .82, glow: .55, scan: 1, fx: [0, 0, 0, 0], fill: 1.14, small: 1, cel: { sway: .34 } },
   icone: { size: 2.5, sway: .55, tilt: .1, depth: .35, fx: [0, 0, 0, 0], fill: .82, small: 0 },
-  nuvem: { size: 2.2, spin: .07, depth: .6, fx: [.12, 0, 0, 0], fill: .9, small: .6 },
-  aspas: { size: 2.4, sway: .6, tilt: .08, depth: .4, alpha: .85, glow: .55, fx: [0, 0, 0, 0], fill: .95, small: .55 },
-  terreno: { size: 2.1, tilt: .42, depth: .8, alpha: .75, fx: [0, .13, 0, 0], fill: 1, fit: "width", small: .5 },
-  eco: { size: 2.3, depth: 0, fx: [0, 0, 1, 0], fill: 1, fit: "stretch", small: .8 },
+  nuvem: { size: 2.2, spin: .07, depth: .6, fx: [.12, 0, 0, 0], fill: .9, small: .9, cel: { fill: .62 } },
+  aspas: { size: 2.4, sway: .6, tilt: .08, depth: .4, alpha: .85, glow: .55, fx: [0, 0, 0, 0], fill: .95, small: .95, cel: { sway: .45, fill: .9 } },
+  terreno: { size: 2.1, tilt: .42, depth: .8, alpha: .75, fx: [0, .13, 0, 0], fill: 1, fit: "width", small: .4,
+    cel: { fit: "diagonal", angle: -1.08, tilt: .17 } },
+  eco: { size: 2.3, depth: 0, fx: [0, 0, 1, 0], fill: 1, fit: "stretch", small: .75, cel: { fit: "circle", fill: 1.12 } },
   logo: { size: 0, sway: .1, depth: .1, alpha: .72, glow: .4, fx: [0, 0, 0, 0], fill: .95, fit: "width", small: 1 }
 };
 
@@ -307,11 +313,12 @@ const FORMAS = {
     return out;
   },
 
-  // Impressão digital: cristas em espiral com pequenas falhas
+  // Impressão digital: cristas em espiral com pequenas falhas. Os pontos saem de uma sequência
+  // de baixa discrepância (R2), que cobre a área por igual, sem os grumos de um sorteio comum.
   "digital-humana"(count) {
     const out = new Float32Array(count * 4);
-    for (let i = 0; i < count;) {
-      const x = Math.random() * 2 - 1, y = Math.random() * 2 - 1;
+    for (let i = 0, k = 1; i < count; k++) {
+      const x = ((k * .7548776662) % 1) * 2 - 1, y = ((k * .5698402910) % 1) * 2 - 1;
       const oval = (x / .8) ** 2 + (y / (y > 0 ? .98 : 1)) ** 2;
       if (oval > 1) continue;
       const cx = x * 1.22, cy = (y - .08) * .86, r = Math.hypot(cx, cy), a = Math.atan2(cy, cx);
@@ -320,7 +327,7 @@ const FORMAS = {
       const ridge = Math.sin((flow * (1 - arch) + (.62 + cy * .55 + cx * cx * .5 + r * .28) * arch) * 58 + a);
       if (ridge < .05) continue;
       if (Math.sin(x * 23 + y * 9) * Math.sin(y * 27 - x * 13) > .9) continue;
-      out.set([x, y, .3 * (1 - oval) + ridge * .035 - .1, r < .2 ? 1 : Math.sin(a * 2 + r * 9) > .72 ? 1 : .5], i * 4);
+      out.set([x, y, .3 * (1 - oval) + ridge * .035 - .1, r < .2 ? 1 : Math.sin(a * 2 + r * 9) > .5 ? .5 : 0], i * 4);
       i++;
     }
     return out;
@@ -454,28 +461,38 @@ async function logoShape(count) {
 class World {
   constructor(canvas) {
     this.canvas = canvas;
-    this.gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: "high-performance" });
-    this.count = innerWidth < 900 ? 11000 : 24000;
-    this.buffers = {};
+    const options = { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: "high-performance" };
+    this.gl2 = canvas.getContext("webgl2", options); // com WebGL 2, as linhas ganham suavização (MSAA)
+    this.gl = this.gl2 || canvas.getContext("webgl", options);
+    this.count = innerWidth <= 900 ? 12000 : 24000;
+    this.quality = 1; // resolução: cai sozinha em aparelhos lentos (ver pace)
+    this.pace = 1 / 60;
+    this.lift = 0;
     this.manual = false; // true enquanto a abertura controla a cena
     this.glowScale = 1;
     // Estado visível: posição (px a partir do centro), escala, giro, opacidade...
-    this.c = { x: 0, y: 0, sx: 300, sy: 300, sz: 300, rx: 0, ry: 0, rz: 0, alpha: 0, size: 2, depth: 1, turb: .4, glow: 1, add: 1, mix: 1, voice: 1, reach: 1.3, fade: 1 };
+    this.c = { x: 0, y: 0, sx: 300, sy: 300, sz: 300, rx: 0, ry: 0, rz: 0, alpha: 0, size: 2, depth: 1, turb: .4, glow: 1, add: 1, mix: 1, voice: 1, reach: 1.3, fade: 1, scan: 0 };
     this.colors = { main: [0, 0, 0], hot: [0, 0, 0], text: [0, 0, 0] };
     this.mouse = { x: 9999, y: 9999, lx: 0, ly: 0, nx: 0, ny: 0, power: 0, target: 0 };
     this.shockwave = { x: 0, y: 0, age: 99, power: 0 };
     this.travel = 1;
     this.ok = Boolean(this.gl) && this.build();
+    window.addEventListener("resize", () => { if (!this.lost) this.resize(); });
   }
 
+  // Também é chamada quando o navegador devolve o WebGL depois de tê-lo desligado.
   build() {
     const { gl } = this;
+    this.buffers = {};
+    this.targets = {};
+    this.width = 0;
+    this.msaa = null;
     const vertex = `
       precision highp float;
       attribute vec4 aFrom, aTo, aSeed;
       uniform vec2 uView, uPos; uniform vec4 uFxA, uFxB; uniform vec3 uScale, uRot, uMouse; uniform vec4 uShock;
       uniform vec3 uMain, uHot, uText;
-      uniform float uDpr, uTime, uMix, uSize, uTurb, uAlpha, uDepth, uGrain, uVoice, uReach, uFade;
+      uniform float uDpr, uTime, uMix, uSize, uTurb, uAlpha, uDepth, uGrain, uVoice, uReach, uFade, uScan;
       varying vec4 vColor; varying float vSoft;
       const float LENS = 1200.;
 
@@ -527,6 +544,11 @@ class World {
         p += air * uTurb * vec3(sin(q.y * 1.7 + uTime * 1.3 + aSeed.x * 5.), cos(q.x * 1.9 - uTime + aSeed.y * 5.), sin(q.x + q.y + aSeed.z * 6.28));
         p.xy = mat2(cos(air * uTurb * 1.4), sin(air * uTurb * 1.4), -sin(air * uTurb * 1.4), cos(air * uTurb * 1.4)) * p.xy;
 
+        // Leitura biométrica: uma linha sobe e desce, acende e levanta os pontos por onde passa
+        float gap = (p0.y - sin(uTime * .95) * 1.08) * 8.;
+        float scan = exp(-gap * gap) * uScan;
+        p.z += scan * .13;
+
         p = rotate(p, uRot);
         float shade = mix(1., .22 + .78 * smoothstep(-.9, .8, p.z), uDepth);
         p *= uScale; p.xy += uPos;
@@ -546,12 +568,13 @@ class World {
         gl_Position = vec4(screen / (uView * .5), 0., 1.);
 
         vec4 color = mix(paint(aFrom), paint(aTo), m);
-        color.rgb = mix(color.rgb, uHot, clamp(near * .9 + hit, 0., 1.));
+        color.rgb = mix(color.rgb, uHot, clamp(near * .9 + hit + scan, 0., 1.));
 
-        float size = uSize * mix(1., .55 + aSeed.z * .95, uGrain) * persp * (1. + near * .9 + hit * 1.2 + max(color.a - 1., 0.) * .8 + air * .25);
+        float size = uSize * mix(1., .55 + aSeed.z * .95, uGrain) * persp * (1. + near * .9 + hit * 1.2 + scan * .8 + max(color.a - 1., 0.) * .8 + air * .25);
         float blur = clamp((persp - 1.7) * .7, 0., 3.);
         size *= 1. + blur;
         float alpha = min(color.a, 1.4) * shade * uAlpha / (1. + blur * blur * 2.);
+        alpha *= mix(1., .62 + scan * 1.1, uScan); // fora da linha de leitura, a digital descansa
 
         // voz: revela a linha a partir do centro e suaviza a ponta esquerda, atrás do texto
         float isVoice = uFxB.w * m + uFxA.w * (1. - m), at = mix(aFrom.x, aTo.x, m);
@@ -604,9 +627,8 @@ class World {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.lineBuffer);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(pairs), gl.STATIC_DRAW);
     this.quadBuffer = this.buffer(new Float32Array([-1, -1, 3, -1, -1, 3]));
-    this.targets = {};
+    if (this.logo) this.add("logo", this.logo);
     this.resize();
-    window.addEventListener("resize", () => this.resize());
     return true;
   }
 
@@ -642,15 +664,54 @@ class World {
     this.targets[name] = { texture, frame, width, height };
   }
 
-  resize() {
+  // Tela com 4 amostras por pixel, onde a cena é desenhada antes de ir para a textura "scene".
+  smoothTarget(width, height) {
+    const gl = this.gl2;
+    if (!gl) return;
+    if (this.msaa) { gl.deleteRenderbuffer(this.msaa.store); gl.deleteFramebuffer(this.msaa.frame); }
+    const samples = Math.min(width * height > 5e6 ? 2 : 4, gl.getParameter(gl.MAX_SAMPLES));
+    const store = gl.createRenderbuffer(), frame = gl.createFramebuffer();
+    gl.bindRenderbuffer(gl.RENDERBUFFER, store);
+    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA8, width, height);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, store);
+    this.msaa = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE ? { store, frame } : null;
+  }
+
+  /* No celular, a rolagem acontece fora do JavaScript: um canvas fixo na tela persegue a página
+     sempre um instante atrasado, e as formas tremem. Por isso, em telas de toque o canvas fica
+     preso à página (.is-docked), com sobra acima e abaixo, e dock() só o reposiciona. As medidas
+     usam vh, que não muda quando a barra do navegador aparece ou some. */
+  resize(force) {
+    const docked = touchScreen && isNarrow();
+    this.canvas.classList.toggle("is-docked", docked);
+    if (!docked) this.canvas.style.transform = "";
     const width = this.canvas.clientWidth, height = this.canvas.clientHeight;
-    // No celular a barra do navegador muda a altura o tempo todo: ignora variações pequenas.
-    if (this.width === width && Math.abs(this.height - height) < 120 && width < 900) return;
-    this.width = width; this.height = height;
-    this.dpr = Math.min(devicePixelRatio || 1, width < 900 ? 2 : 1.5);
+    if (!width || !height || (!force && this.width === width && this.height === height && this.docked === docked)) return;
+    Object.assign(this, { width, height, docked, view: docked ? innerHeight : height, top: -1 });
+    this.dpr = Math.min(devicePixelRatio || 1, width <= 900 ? 2 : 1.5) * this.quality;
     const w = (this.canvas.width = Math.round(width * this.dpr)), h = (this.canvas.height = Math.round(height * this.dpr));
     this.target("scene", w, h);
+    this.smoothTarget(w, h);
     for (const [name, factor] of [["a1", 4], ["a2", 4], ["b1", 10], ["b2", 10]]) this.target(name, Math.max(1, Math.round(w / factor)), Math.max(1, Math.round(h / factor)));
+  }
+
+  // lift: distância entre o centro da tela e o centro do canvas.
+  dock() {
+    if (!this.docked) { this.lift = 0; return; }
+    const spare = (this.height - this.view) / 2;
+    const top = Math.round(clamp(scrollY - spare, 0, Math.max(0, document.body.offsetHeight - this.height)));
+    if (top !== this.top) { this.top = top; this.canvas.style.transform = `translate3d(0, ${top}px, 0)`; }
+    this.lift = top - scrollY + (this.height - this.view) / 2;
+  }
+
+  // Se os quadros demoram demais por alguns segundos, reduz a resolução (no máximo duas vezes).
+  watchPace(delta) {
+    this.pace += (Math.min(delta, .1) - this.pace) * .03;
+    if (this.manual || this.quality < .6 || this.pace < .038) return;
+    this.quality *= .75;
+    this.pace = 1 / 60;
+    this.resize(true);
   }
 
   add(name, data) { this.buffers[name] = this.buffer(data); }
@@ -661,7 +722,10 @@ class World {
     return this.buffers[name];
   }
 
-  config(name) { return MUNDO[name] || MUNDO.icone; }
+  config(name) {
+    const cfg = MUNDO[name] || MUNDO.icone;
+    return cfg.cel && this.width <= 900 ? { ...cfg, ...cfg.cel } : cfg;
+  }
 
   pair(from, to) { this.need(from); this.need(to); this.from = from; this.to = to; }
 
@@ -677,7 +741,7 @@ class World {
     this.c.turb = .32;
     this.travel = 0;
     const lim = (value, size) => clamp(value, -size * 1.2, size * 1.2);
-    this.origin = { x: lim(this.c.x, this.width), y: lim(this.c.y, this.height), sx: this.c.sx, sy: this.c.sy, sz: this.c.sz };
+    this.origin = { x: lim(this.c.x, this.width), y: lim(this.c.y, this.view), sx: this.c.sx, sy: this.c.sy, sz: this.c.sz };
     const wrap = (angle) => Math.atan2(Math.sin(angle), Math.cos(angle));
     this.c.ry = wrap(this.c.ry); this.c.rz = wrap(this.c.rz);
   }
@@ -687,7 +751,7 @@ class World {
     if (instant) { ["main", "hot", "text"].forEach((key) => { this.colors[key] = hexToRgb(this.skin[key]).map((v) => v / 255); }); this.c.add = this.skin.add; this.c.glow = this.skin.glow; }
   }
 
-  shock(x, y, power = 1) { this.shockwave = { x: x - this.width / 2, y: this.height / 2 - y, age: 0, power }; }
+  shock(x, y, power = 1) { this.shockwave = { x: x - this.width / 2, y: this.view / 2 - y, age: 0, power }; }
 
   follow(delta) {
     const { c } = this, cfg = this.config(this.to), narrow = this.width <= 900;
@@ -698,34 +762,45 @@ class World {
     this.travel = Math.min(1, this.travel + delta / 1.35);
     const e = 1 - Math.pow(1 - this.travel, 4);
 
-    const box = this.slot?.getBoundingClientRect();
+    const target = cfg.fit === "diagonal" ? $(".process-steps") : this.slot;
+    const box = target?.getBoundingClientRect();
     if (box) {
       const half = cfg.fit === "width" ? box.width / 2 : Math.min(box.width, box.height) / 2;
-      const goal = { x: box.left + box.width / 2 - this.width / 2, y: this.height / 2 - box.top - box.height / 2, sx: half * cfg.fill, sy: half * cfg.fill, sz: half * cfg.fill };
+      const goal = { x: box.left + box.width / 2 - this.width / 2, y: this.view / 2 - box.top - box.height / 2, sx: half * cfg.fill, sy: half * cfg.fill, sz: half * cfg.fill };
       if (cfg.fit === "stretch") { goal.sx = box.width / 2; goal.sy = box.height / 2; }
+      // O terreno mede 3,6 unidades no eixo X antes da rotação.
+      if (cfg.fit === "diagonal") goal.sy = box.height / (3.6 * Math.abs(Math.sin(cfg.angle)) * Math.cos(cfg.tilt));
+      if (cfg.fit === "circle") goal.sx = goal.sy = Math.max(box.width, box.height) / 2 * cfg.fill;
       Object.keys(goal).forEach((key) => { c[key] = this.origin ? this.origin[key] + (goal[key] - this.origin[key]) * e : goal[key]; });
     }
 
     const k = 1 - Math.exp(-delta * 3.2), t = this.time;
     c.ry += cfg.spin ? cfg.spin * delta : ((cfg.sway ? Math.sin(t * .55) * cfg.sway : 0) - c.ry) * k;
-    c.rz += cfg.roll ? cfg.roll * delta : -c.rz * k;
+    c.rz += cfg.roll ? cfg.roll * delta : ((cfg.angle || 0) - c.rz) * k;
     c.rx += ((cfg.tilt || 0) - c.rx) * k;
     const alpha = this.hidden ? 0 : (cfg.alpha ?? 1) * (narrow ? cfg.small : 1);
     c.alpha += (alpha - c.alpha) * (1 - Math.exp(-delta * 4));
     c.size += (this.pointSize(cfg) - c.size) * k;
     c.depth += (cfg.depth - c.depth) * k;
     this.glowScale = cfg.glow ?? 1;
-    // A intensidade da voz varia como uma fala
-    c.voice += (1.05 + .3 * Math.sin(t * 1.3) * Math.sin(t * .47 + 1) - c.voice) * (1 - Math.exp(-delta * 1.8));
+    // A intensidade da voz varia como uma fala; com o microfone ligado, é a fala de verdade.
+    const speech = mic.on ? .12 + readVoice() * 2 : 1.05 + .3 * Math.sin(t * 1.3) * Math.sin(t * .47 + 1);
+    c.voice += (speech - c.voice) * (1 - Math.exp(-delta * (mic.on ? (speech > c.voice ? 16 : 5) : 1.8)));
+    c.scan += ((cfg.scan || 0) - c.scan) * k;
     c.reach += (1.3 - c.reach) * k;
-    c.fade += (1 - c.fade) * k;
+    c.fade += ((cfg.fade ?? 1) - c.fade) * k;
   }
 
-  pointSize(cfg) { return cfg.step ? cfg.step * this.c.sx * .9 : cfg.size * (this.width <= 900 ? .82 : 1); }
+  // Em telas pequenas a forma encolhe, e os pontos encolhem junto para não virarem uma mancha.
+  pointSize(cfg) {
+    if (cfg.step) return cfg.step * this.c.sx * .9;
+    return cfg.size * (this.width <= 900 ? clamp(Math.sqrt(this.c.sx * this.c.sy) / 210, .55, 1) : 1);
+  }
 
   update(now, delta) {
     this.time = now;
     const { c, mouse, skin, shockwave } = this;
+    this.dock();
     if (!this.manual) this.follow(delta);
     const k = 1 - Math.exp(-delta * 5), quick = 1 - Math.exp(-delta * 11);
     ["main", "hot", "text"].forEach((key) => {
@@ -755,7 +830,7 @@ class World {
     };
 
     // 1. Partículas
-    gl.bindFramebuffer(gl.FRAMEBUFFER, targets.scene.frame);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.msaa ? this.msaa.frame : targets.scene.frame);
     gl.viewport(0, 0, targets.scene.width, targets.scene.height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -765,15 +840,15 @@ class World {
     const used = [attribute(points, "aFrom", this.need(this.from), 4), attribute(points, "aTo", this.need(this.to), 4), attribute(points, "aSeed", this.seedBuffer, 4)];
     const grain = (name) => (name === "logo" ? 0 : 1);
     gl.uniform2f(u("uView"), this.width, this.height);
-    gl.uniform2f(u("uPos"), c.x, c.y);
+    gl.uniform2f(u("uPos"), c.x, c.y + this.lift);
     gl.uniform3f(u("uScale"), c.sx, c.sy, c.sz);
     gl.uniform3f(u("uRot"), c.rx + mouse.ny * .22, c.ry + mouse.nx * .4, c.rz);
     gl.uniform4fv(u("uFxA"), this.config(this.from).fx);
     gl.uniform4fv(u("uFxB"), this.config(this.to).fx);
-    gl.uniform3f(u("uMouse"), mouse.lx, mouse.ly, mouse.power);
-    gl.uniform4f(u("uShock"), shockwave.x, shockwave.y, shockwave.age, shockwave.power * Math.exp(-shockwave.age * 2.2));
+    gl.uniform3f(u("uMouse"), mouse.lx, mouse.ly + this.lift, mouse.power);
+    gl.uniform4f(u("uShock"), shockwave.x, shockwave.y + this.lift, shockwave.age, shockwave.power * Math.exp(-shockwave.age * 2.2));
     gl.uniform3fv(u("uMain"), colors.main); gl.uniform3fv(u("uHot"), colors.hot); gl.uniform3fv(u("uText"), colors.text);
-    Object.entries({ uDpr: this.dpr, uTime: this.time % 1000, uMix: c.mix, uSize: c.size, uTurb: c.turb, uAlpha: c.alpha, uVoice: c.voice, uReach: c.reach, uFade: c.fade, uLine: 0, uDepth: c.depth, uAdd: c.add, uGrain: grain(this.from) + (grain(this.to) - grain(this.from)) * smooth(c.mix) })
+    Object.entries({ uDpr: this.dpr, uTime: this.time % 1000, uMix: c.mix, uSize: c.size, uTurb: c.turb, uAlpha: c.alpha, uVoice: c.voice, uReach: c.reach, uFade: c.fade, uScan: c.scan, uLine: 0, uDepth: c.depth, uAdd: c.add, uGrain: grain(this.from) + (grain(this.to) - grain(this.from)) * smooth(c.mix) })
       .forEach(([name, value]) => gl.uniform1f(u(name), value));
     // A voz é desenhada com linhas; ao trocar de forma, as linhas se desfazem em pontos.
     const lines = (this.to === "voz" ? (this.from === "voz" ? 1 : smooth((c.mix - .75) / .25)) : this.from === "voz" ? 1 - smooth(c.mix / .22) : 0);
@@ -789,6 +864,12 @@ class World {
     }
     used.forEach((location) => gl.disableVertexAttribArray(location));
     gl.disable(gl.BLEND);
+    if (this.msaa) {
+      const { width, height } = targets.scene;
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.msaa.frame);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, targets.scene.frame);
+      gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    }
 
     // 2. Brilho
     const pass = (program, to, bind) => {
@@ -820,6 +901,7 @@ class World {
 
 // Decide a forma e o tema a partir da seção que está na tela.
 const worldSections = $$("[data-mundo]");
+const browserBar = $('meta[name="theme-color"]');
 let world = null, currentTheme = "", manifestoReady = false;
 
 function directWorld() {
@@ -832,10 +914,13 @@ function directWorld() {
     currentTheme = section.dataset.tema;
     document.body.dataset.temaAtual = currentTheme;
     world.theme(currentTheme);
+    browserBar.content = TEMAS[currentTheme].fundo; // a barra do navegador acompanha a seção
   }
+  if (mic.on && section.id !== "inicio") stopVoice();
   let shape = section.dataset.mundo;
   // O logo em partículas é gerado em segundo plano: até ficar pronto, a nuvem espera apagada.
-  world.hidden = shape === "vazio" || (shape === "logo" && !world.buffers.logo);
+  // No celular, os serviços têm cartões próprios e a nuvem descansa.
+  world.hidden = shape === "vazio" || (shape === "servicos" && isNarrow()) || (shape === "logo" && !world.buffers.logo);
   if (world.hidden) return;
   if (shape === "servicos") shape = services[activeService].dataset.glyph;
   if (shape === "manifesto") shape = manifestoReady ? "aspas" : "nuvem";
@@ -923,10 +1008,64 @@ function runIntro() {
 }
 
 
+/* VOZ DO VISITANTE: com permissão, o microfone movimenta a onda do hero. O volume é lido no próprio
+   aparelho, quadro a quadro: nada é gravado nem enviado. Desliga ao sair do hero ou trocar de aba. */
+const mic = { on: false, level: 0 };
+const voiceButton = $("#voice-button");
+
+function voiceLabel(title, note) { $("b", voiceButton).textContent = title; $("small", voiceButton).textContent = note; }
+
+function readVoice() {
+  mic.analyser.getByteTimeDomainData(mic.samples);
+  let sum = 0;
+  for (const sample of mic.samples) sum += ((sample - 128) / 128) ** 2;
+  mic.level = clamp(Math.sqrt(sum / mic.samples.length) * 5.5);
+  voiceButton.style.setProperty("--volume", mic.level.toFixed(3));
+  return mic.level;
+}
+
+function stopVoice() {
+  if (!mic.on) return;
+  mic.on = false;
+  mic.stream.getTracks().forEach((track) => track.stop());
+  mic.audio.close();
+  voiceButton.setAttribute("aria-pressed", "false");
+  voiceButton.style.removeProperty("--volume");
+  voiceLabel("Fale com a onda", "nada é gravado");
+}
+
+async function startVoice() {
+  voiceButton.disabled = true;
+  try {
+    mic.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    mic.audio = new (window.AudioContext || window.webkitAudioContext)();
+    await mic.audio.resume();
+    mic.analyser = mic.audio.createAnalyser();
+    mic.analyser.fftSize = 512;
+    mic.samples = new Uint8Array(mic.analyser.fftSize);
+    mic.audio.createMediaStreamSource(mic.stream).connect(mic.analyser);
+    mic.on = true;
+    voiceButton.setAttribute("aria-pressed", "true");
+    voiceLabel("Ouvindo você", "toque para parar");
+  } catch {
+    mic.stream?.getTracks().forEach((track) => track.stop());
+    voiceLabel("Microfone indisponível", "libere o acesso no navegador");
+  }
+  voiceButton.disabled = false;
+}
+
+function setupVoice() {
+  if (!navigator.mediaDevices?.getUserMedia) return; // exige https
+  voiceButton.hidden = false;
+  voiceButton.addEventListener("click", () => (mic.on ? stopVoice() : startVoice()));
+  document.addEventListener("visibilitychange", () => { if (document.hidden) stopVoice(); });
+}
+
+
 /* 05. ENTRADA DO HERO ====================================================== */
 const heroParts = {
   lines: $$(".hero-title-line > *"),
-  soft: $$(".hero-copy .eyebrow, .lead, .hero .actions > *, .hero-note, .hero-pillars > div")
+  soft: $$(".hero-copy .eyebrow, .lead, .hero .actions > *, .hero-note, .voice-button, .hero-pillars > div")
 };
 
 // Revela um elemento em retícula: pontos crescem até formar a imagem inteira.
@@ -966,6 +1105,7 @@ const navProgress = $("#nav-progress");
 
 function setMenu(open) {
   header.classList.toggle("menu-open", open);
+  root.classList.toggle("menu-locked", open && isNarrow()); // no celular o menu ocupa a tela: a página para
   [menuButton, navDot].forEach((button) => button.setAttribute("aria-expanded", String(open)));
   menuButton.textContent = open ? "Fechar" : "Menu";
   menuButton.setAttribute("aria-label", open ? "Fechar menu" : "Abrir menu");
@@ -1084,7 +1224,10 @@ let activeService = 0;
 function setService(index) {
   if (index === activeService) return;
   activeService = index;
-  services.forEach((service, i) => service.classList.toggle("is-active", i === index));
+  services.forEach((service, i) => {
+    service.classList.toggle("is-active", i === index);
+    glyphs.get($(".glyph", service)).covered = isNarrow() && i < index - 1;
+  });
   serviceGlyph.set(services[index].dataset.glyph, !canAnimate);
   if (!canAnimate) serviceGlyph.draw(performance.now());
 
@@ -1092,7 +1235,7 @@ function setService(index) {
   if (canAnimate) decode(label, .7, name); else label.textContent = name;
 }
 
-// O item que cruza a linha de leitura fica ativo (mais abaixo no celular, por causa do painel fixo).
+// O item que cruza a linha de leitura fica ativo (mais abaixo no celular, onde os cartões se empilham).
 function trackServices() {
   const line = window.innerHeight * (window.innerWidth <= 900 ? .56 : .5);
   const list = $(".service-list").getBoundingClientRect();
@@ -1228,13 +1371,15 @@ function setupScroll() {
   // As seções fixas são criadas primeiro, na ordem da página, para as medidas seguintes ficarem corretas.
 
   // Manifesto: as palavras se acendem e, no meio da frase, a nuvem de partículas se organiza.
-  const statement = $(".statement");
+  // No computador a seção fica presa; no celular a frase se acende enquanto sobe pela tela.
   const phrase = SplitText.create(".statement h2", { type: "words" });
-  gsap.timeline({ scrollTrigger: { trigger: statement, start: "top top", end: "+=130%", pin: innerWidth > 900, scrub: .6, onUpdate: (self) => { manifestoReady = self.progress > .42; } } })
+  const lightUp = (trigger) => gsap.timeline({ scrollTrigger: { trigger: ".statement", scrub: .6, onUpdate: (self) => { manifestoReady = self.progress > .42; }, ...trigger } })
     .from(".statement .eyebrow", { opacity: 0, y: 20, duration: .2 })
-    .fromTo(phrase.words, { opacity: .1 }, { opacity: 1, duration: .25, stagger: .11, ease: "none" }, .1)
+    .fromTo(phrase.words, { opacity: .14 }, { opacity: 1, duration: .25, stagger: .11, ease: "none" }, .1)
     .from(".statement-lines span", { opacity: 0, y: 30, duration: .35, stagger: .16 }, "-=.1")
     .to({}, { duration: .3 });
+  media.add("(min-width: 901px)", () => { lightUp({ start: "top top", end: "+=130%", pin: true }); });
+  media.add("(max-width: 900px)", () => { lightUp({ trigger: ".statement-content", start: "top 80%", end: "top 18%" }); });
 
   // Processo no computador: trilho horizontal guiado pela linha.
   media.add("(min-width: 901px) and (min-height: 620px)", () => {
@@ -1342,6 +1487,23 @@ function setupScroll() {
     };
   });
 
+  // Serviços no celular: o cartão de trás recua enquanto o próximo o cobre.
+  media.add("(max-width: 900px) and (min-height: 521px)", () => {
+    services.slice(0, -1).forEach((card, i) => gsap.to(card, {
+      scale: .92, ease: "none",
+      scrollTrigger: { trigger: services[i + 1], start: "top bottom", end: "top 12%", scrub: true }
+    }));
+  });
+
+  // Sobre: a leitura biométrica termina com a marca reconhecida.
+  const reading = { value: 0 };
+  gsap.to(reading, {
+    value: 100, duration: 3.4, ease: "power1.inOut",
+    onUpdate: () => { $("#scan-value").textContent = `${Math.round(reading.value)}%`; },
+    onComplete: () => { $(".scanner").classList.add("is-done"); decode($("#scan-text"), .9, "Identidade reconhecida"); },
+    scrollTrigger: { trigger: ".about .palco", start: "top 65%", once: true }
+  });
+
   // Faixa: anda sozinha, acelera e inverte junto com a rolagem.
   const marquee = gsap.to(".marquee-track", { xPercent: -50, duration: 32, ease: "none", repeat: -1 });
   marquee.totalTime(marquee.duration() * 50); // folga para também andar para trás
@@ -1442,12 +1604,21 @@ async function start() {
     world.theme("noite", true);
     root.classList.add("has-world");
     // Se o navegador desligar o WebGL no meio da visita, o site volta à versão sem 3D.
-    $("#mundo").addEventListener("webglcontextlost", () => {
+    $("#mundo").addEventListener("webglcontextlost", (event) => {
+      event.preventDefault(); // pede ao navegador para devolver o WebGL depois
       world.lost = true;
       root.classList.remove("has-world");
       window.dispatchEvent(new Event("resize"));
       ScrollTrigger.refresh();
     });
+    // Comum no celular ao voltar de outro aplicativo: o mundo é refeito e a página continua.
+    $("#mundo").addEventListener("webglcontextrestored", () => {
+      if (!world.build()) return;
+      world.lost = false;
+      root.classList.add("has-world");
+      ScrollTrigger.refresh();
+    });
+    setupVoice();
   }
 
   if (world) {
@@ -1456,28 +1627,52 @@ async function start() {
     directWorld();
     let last = performance.now();
     gsap.ticker.add(() => {
-      const now = performance.now(), delta = Math.min((now - last) / 1000, .05);
+      const now = performance.now(), elapsed = (now - last) / 1000, delta = Math.min(elapsed, .05);
       last = now;
       if (world.lost) return;
+      if (now > 6000) world.watchPace(elapsed); // depois do carregamento, que sempre engasga
       directWorld();
       world.update(now / 1000, delta);
     });
     if (finePointer) {
       window.addEventListener("pointermove", (event) => {
         const { mouse } = world;
-        mouse.x = event.clientX - world.width / 2; mouse.y = world.height / 2 - event.clientY;
-        mouse.nx = event.clientX / world.width - .5; mouse.ny = event.clientY / world.height - .5;
+        mouse.x = event.clientX - world.width / 2; mouse.y = world.view / 2 - event.clientY;
+        mouse.nx = event.clientX / world.width - .5; mouse.ny = event.clientY / world.view - .5;
         if (!mouse.target) { mouse.lx = mouse.x; mouse.ly = mouse.y; }
         mouse.target = 1;
       }, { passive: true });
       root.addEventListener("pointerleave", () => { world.mouse.target = 0; });
+    }
+    if (touchScreen) {
+      // O dedo empurra as partículas, mesmo durante a rolagem.
+      const follow = ({ touches: [touch] }) => {
+        const { mouse } = world;
+        mouse.x = touch.clientX - world.width / 2; mouse.y = world.view / 2 - touch.clientY;
+        if (!mouse.target) { mouse.lx = mouse.x; mouse.ly = mouse.y; }
+        mouse.target = 1;
+      };
+      const release = () => { world.mouse.target = 0; };
+      window.addEventListener("touchstart", follow, { passive: true });
+      window.addEventListener("touchmove", follow, { passive: true });
+      window.addEventListener("touchend", release, { passive: true });
+      window.addEventListener("touchcancel", release, { passive: true });
+      // Inclinar o aparelho gira a cena. No iPhone isso exigiria um pedido de permissão, então fica de fora.
+      if (window.DeviceOrientationEvent && !DeviceOrientationEvent.requestPermission) {
+        window.addEventListener("deviceorientation", ({ beta, gamma }) => {
+          if (beta === null || gamma === null) return;
+          const { mouse } = world;
+          mouse.nx += (clamp(gamma / 50, -.6, .6) - mouse.nx) * .07;
+          mouse.ny += (clamp((beta - 45) / 70, -.6, .6) - mouse.ny) * .07;
+        });
+      }
     }
     // Cada clique solta uma onda pelas partículas.
     window.addEventListener("click", (event) => { if (event.clientX) world.shock(event.clientX, event.clientY, .9); });
   }
 
   if (showIntro) runIntro();
-  if (world) logoShape(candidate.count).then(shape => candidate.add("logo", shape)).catch(() => {});
+  if (world) logoShape(candidate.count).then((shape) => { candidate.logo = shape; if (!candidate.lost) candidate.add("logo", shape); }).catch(() => {});
   try { setupScroll(); } catch (error) { console.error("Não foi possível iniciar uma animação da página:", error); }
   if (location.hash) $(location.hash)?.scrollIntoView({ behavior: "auto" });
 }
