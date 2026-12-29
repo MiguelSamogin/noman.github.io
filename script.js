@@ -293,7 +293,7 @@ const MUNDO = {
   nuvem: { size: 2.2, spin: .07, depth: .6, fx: [.12, 0, 0, 0], fill: .9, small: .9, cel: { fill: .62 } },
   aspas: { size: 2.4, sway: .6, tilt: .08, depth: .4, alpha: .85, glow: .55, fx: [0, 0, 0, 0], fill: .95, small: .95, cel: { sway: .45, fill: .9 } },
   terreno: { size: 2.1, tilt: .42, depth: .8, alpha: .75, fx: [0, .13, 0, 0], fill: 1, fit: "width", small: .4,
-    cel: { fit: "diagonal", angle: -1.08, tilt: .17 } },
+    cel: { fit: "vertical", size: 2.2, small: .65, fx: [0, .24, 0, 0] } },
   eco: { size: 2.3, depth: 0, fx: [0, 0, 1, 0], fill: 1, fit: "stretch", small: .75, cel: { fit: "circle", fill: 1.12 } },
   logo: { size: 0, sway: .1, depth: .1, alpha: .72, glow: .4, fx: [0, 0, 0, 0], fill: .95, fit: "width", small: 1 }
 };
@@ -490,7 +490,7 @@ class World {
     const vertex = `
       precision highp float;
       attribute vec4 aFrom, aTo, aSeed;
-      uniform vec2 uView, uPos; uniform vec4 uFxA, uFxB; uniform vec3 uScale, uRot, uMouse; uniform vec4 uShock;
+      uniform vec2 uView, uPos, uVertical; uniform vec4 uFxA, uFxB; uniform vec3 uScale, uRot, uMouse; uniform vec4 uShock;
       uniform vec3 uMain, uHot, uText;
       uniform float uDpr, uTime, uMix, uSize, uTurb, uAlpha, uDepth, uGrain, uVoice, uReach, uFade, uScan;
       varying vec4 vColor; varying float vSoft;
@@ -550,6 +550,9 @@ class World {
         p.z += scan * .13;
 
         p = rotate(p, uRot);
+        // Gira a onda já inclinada, preservando a ondulação e a largura.
+        float turn = -1.57079633 * mix(uVertical.x, uVertical.y, m);
+        p.xy = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * p.xy;
         float shade = mix(1., .22 + .78 * smoothstep(-.9, .8, p.z), uDepth);
         p *= uScale; p.xy += uPos;
 
@@ -762,21 +765,24 @@ class World {
     this.travel = Math.min(1, this.travel + delta / 1.35);
     const e = 1 - Math.pow(1 - this.travel, 4);
 
-    const target = cfg.fit === "diagonal" ? $(".process-steps") : this.slot;
+    const target = cfg.fit === "vertical" ? $(".process-steps") : this.slot;
     const box = target?.getBoundingClientRect();
     if (box) {
       const half = cfg.fit === "width" ? box.width / 2 : Math.min(box.width, box.height) / 2;
       const goal = { x: box.left + box.width / 2 - this.width / 2, y: this.view / 2 - box.top - box.height / 2, sx: half * cfg.fill, sy: half * cfg.fill, sz: half * cfg.fill };
       if (cfg.fit === "stretch") { goal.sx = box.width / 2; goal.sy = box.height / 2; }
-      // O terreno mede 3,6 unidades no eixo X antes da rotação.
-      if (cfg.fit === "diagonal") goal.sy = box.height / (3.6 * Math.abs(Math.sin(cfg.angle)) * Math.cos(cfg.tilt));
+      if (cfg.fit === "vertical") {
+        goal.sy = box.height / 3.6;
+        goal.sx = box.width * .75;
+        goal.sz = half * .25;
+      }
       if (cfg.fit === "circle") goal.sx = goal.sy = Math.max(box.width, box.height) / 2 * cfg.fill;
       Object.keys(goal).forEach((key) => { c[key] = this.origin ? this.origin[key] + (goal[key] - this.origin[key]) * e : goal[key]; });
     }
 
     const k = 1 - Math.exp(-delta * 3.2), t = this.time;
     c.ry += cfg.spin ? cfg.spin * delta : ((cfg.sway ? Math.sin(t * .55) * cfg.sway : 0) - c.ry) * k;
-    c.rz += cfg.roll ? cfg.roll * delta : ((cfg.angle || 0) - c.rz) * k;
+    c.rz += cfg.roll ? cfg.roll * delta : -c.rz * k;
     c.rx += ((cfg.tilt || 0) - c.rx) * k;
     const alpha = this.hidden ? 0 : (cfg.alpha ?? 1) * (narrow ? cfg.small : 1);
     c.alpha += (alpha - c.alpha) * (1 - Math.exp(-delta * 4));
@@ -840,6 +846,7 @@ class World {
     const used = [attribute(points, "aFrom", this.need(this.from), 4), attribute(points, "aTo", this.need(this.to), 4), attribute(points, "aSeed", this.seedBuffer, 4)];
     const grain = (name) => (name === "logo" ? 0 : 1);
     gl.uniform2f(u("uView"), this.width, this.height);
+    gl.uniform2f(u("uVertical"), this.config(this.from).fit === "vertical" ? 1 : 0, this.config(this.to).fit === "vertical" ? 1 : 0);
     gl.uniform2f(u("uPos"), c.x, c.y + this.lift);
     gl.uniform3f(u("uScale"), c.sx, c.sy, c.sz);
     gl.uniform3f(u("uRot"), c.rx + mouse.ny * .22, c.ry + mouse.nx * .4, c.rz);

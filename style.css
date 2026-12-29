@@ -1091,6 +1091,7 @@ textarea { resize: vertical; }
   .js .service.is-active h3, .js .service.is-active p { transform: none; }
 
   .process .palco { left: 0; width: 100%; transform: none; }
+  .process-pin::before { display: none; }
   .process-steps p { font-size: 1.08rem; }
 
   .showcase-grid { grid-template-columns: minmax(0, .7fr) minmax(0, 1fr); }
